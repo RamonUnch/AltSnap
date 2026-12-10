@@ -5469,7 +5469,7 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam)
 //        LOGA("wParam=%lx, data=%lx, time=%lu, extra=%lx, block?=%d, ignored?=%d", (DWORD)wParam
 //            , (DWORD)msg->mouseData, (DWORD)msg->time, (DWORD)msg->dwExtraInfo
 //            , (int)state.blockmouseup, (int)state.ignoreclick);
-    if (nCode != HC_ACTION || state.ignoreclick || ScrollLockState())
+    if (nCode != HC_ACTION || state.ignoreclick || g_InFinishMovement || ScrollLockState())
         return CallNextHookEx(NULL, nCode, wParam, lParam);
 
     // Mouse move, only if it is not exactly the same point than before
@@ -6863,7 +6863,7 @@ __declspec(dllexport) WNDPROC WINAPI Load(HWND mainhwnd, const TCHAR *inipath)
 
     // Create worker thread.
     g_WorkerThreadHANDLE = CreateThread(NULL, STACK, WorkerThread, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, &g_WorkerThreadID);
-    //SetThreadPriority(g_WorkerThreadHANDLE, THREAD_PRIORITY_BELOW_NORMAL);
+    SetThreadPriority(g_WorkerThreadHANDLE, THREAD_PRIORITY_BELOW_NORMAL);
 
     return HooksWinPorc;
 }

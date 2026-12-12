@@ -44,13 +44,19 @@ enum { NACPB = 8 };
 
 #define STACK 0x1000
 
+// Cursor data
+static HWND g_mainhwnd = NULL;
+
+// Hook data
+static HINSTANCE hinstDLL = NULL;
+static HHOOK mousehook = NULL;
+static HHOOK g_keyhook = NULL;
+
 static HWND g_transhwnd[4]; // 4 windows to make a hollow window
 static HWND g_mchwnd;       // For the Action menu messages
 static DWORD g_WorkerThreadID;
 static HANDLE g_WorkerThreadHANDLE;
-static UCHAR g_InFinishMovement;
-static UCHAR g_InMouseMove;
-//static DWORD g_lastKeyboardTick;
+//static DWORD g_LastKeyboardTick;
 //static HPOWERNOTIFY g_suspendResumeNotificationHANDLE;
 
 static void UnhookMouse();
@@ -148,6 +154,9 @@ static struct {
     UCHAR clickbutton;
     UCHAR resizable;
     UCHAR actionbutton; // Button that started the move/resize
+    UCHAR inFinishMovement; // the Finish Movement is still going on.
+    UCHAR inMouseMove;      // MouseMove is still going on.
+
     struct {
         UCHAR maximized;
         UCHAR fullscreen;
@@ -429,13 +438,6 @@ static const char *BlackListStrings[] = {
     "NCHittest",
     "Bottommost"
 };
-// Cursor data
-static HWND g_mainhwnd = NULL;
-
-// Hook data
-static HINSTANCE hinstDLL = NULL;
-static HHOOK mousehook = NULL;
-static HHOOK g_keyhook = NULL;
 
 #define FixDWMRect(hwnd, rect) FixDWMRectLL(hwnd, rect, conf.SnapGap)
 #undef GetWindowRectL
@@ -731,9 +733,9 @@ static DWORD WINAPI WorkerThread(LPVOID p)
 
             POINT pt = { (long)msg.wParam, (long)msg.lParam };
 
-            g_InMouseMove = 1;
+            state.inMouseMove = 1;
             MouseMoveNow(pt);
-            g_InMouseMove = 0;
+            state.inMouseMove = 0;
         }
     }
     return TRUE;
@@ -2200,13 +2202,13 @@ static void UpdateCursor(POINT pt);
 static void SetEdgeAndOffset(const RECT *wnd, POINT pt);
 static void MouseMove(POINT pt)
 {
-    if(!g_InFinishMovement)
+    if(!state.inFinishMovement)
         PostThreadMessage(g_WorkerThreadID, WM_DOMOUSEMOVE, pt.x, pt.y);
 }
 static void MouseMoveNow(POINT pt)
 {
     //LOG("MouseMove(%d,%d)", pt.x, pt.y);
-    if (g_InFinishMovement) return; // Skip...
+    if (state.inFinishMovement) return; // Skip...
 
     // Check if window still exists
     if (!IsWindow(state.hwnd))
@@ -5073,8 +5075,8 @@ static int init_movement_and_actions(POINT pt, HWND hwnd, action_t action, int b
     state.hwnd = hwnd ? hwnd : MDIorNOT(WindowFromPoint(pt), &state.mdiclient);
 
     //LOGA("MDI info got %d us", (int)RGTac(&tt));
-    if (!state.hwnd || (g_InMouseMove && state.hwnd == LastWin.hwnd) || !IsWindow(state.hwnd)) {
-        LOG("Init failed: state.hwnd=%x, LastWin.hwnd=%x, g_InMouseMove = %d", (UINT)(INT_PTR)state.hwnd, (UINT)(INT_PTR)LastWin.hwnd, (int)g_InMouseMove);
+    if (!state.hwnd || (state.inMouseMove && state.hwnd == LastWin.hwnd) || !IsWindow(state.hwnd)) {
+        LOG("Init failed: state.hwnd=%x, LastWin.hwnd=%x, state.inMouseMove = %d", (UINT)(INT_PTR)state.hwnd, (UINT)(INT_PTR)LastWin.hwnd, (int)state.inMouseMove);
         return 0;
     }
 
@@ -5331,12 +5333,12 @@ static DWORD WINAPI FinishMovementNow(LPVOID pp)
         // Just hide g_mainhwnd
         HideCursor();
     }
-    g_InFinishMovement = 0;
+    state.inFinishMovement = 0;
     return 1;
 }
 static void FinishMovementAsync(void)
 {
-    g_InFinishMovement = 1;
+    state.inFinishMovement = 1;
     PostThreadMessage(g_WorkerThreadID, WM_DOWORK, (WPARAM)FinishMovementNow, 0);
 }
 
@@ -5469,7 +5471,7 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam)
 //        LOGA("wParam=%lx, data=%lx, time=%lu, extra=%lx, block?=%d, ignored?=%d", (DWORD)wParam
 //            , (DWORD)msg->mouseData, (DWORD)msg->time, (DWORD)msg->dwExtraInfo
 //            , (int)state.blockmouseup, (int)state.ignoreclick);
-    if (nCode != HC_ACTION || state.ignoreclick || g_InFinishMovement || ScrollLockState())
+    if (nCode != HC_ACTION || state.ignoreclick || state.inFinishMovement || ScrollLockState())
         return CallNextHookEx(NULL, nCode, wParam, lParam);
 
     // Mouse move, only if it is not exactly the same point than before

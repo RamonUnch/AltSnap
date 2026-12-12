@@ -5529,6 +5529,14 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam)
 
     // Handle another click if we are already busy with an action
     if (buttonstate == STATE_DOWN && state.action.ac && state.action.ac != conf.GrabWithAlt[ModKey()].ac) {
+        if (g_InFinishMovement) {
+            // The movement was already ended by the user but the worker
+            // thread did not process it yet (target window not responding)
+            // or the message was lost. Ask again and forward the click,
+            // otherwise every button is dead until the worker is free.
+            FinishMovementAsync();
+            return CALLNEXTHOOK;
+        }
         // Handle click combo action!
         DoComboActions(action, button);
         return 1; // Block mousedown so altsnap does not remove g_mainhwnd
@@ -5645,6 +5653,9 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam)
     // BUTTON UP
     } else if (buttonstate == STATE_UP) {
         //LogState("BUTTON UP:\n");
+        // Movement is already finishing (see above), forward the click.
+        if (g_InFinishMovement)
+            return CALLNEXTHOOK;
         SetWindowTrans(NULL); // Reset window transparency
 
         if( action.ac

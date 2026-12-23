@@ -1460,16 +1460,136 @@ static DWORD GetWindowProgNameSubWindow(DWORD parentpid, HWND parenthwnd, TCHAR 
 }
 
 
+/* OLE32.DLL */
+static HRESULT CoInitializeL(LPVOID pvReserved)
+{
+    typedef HRESULT (WINAPI *funk_t)(LPVOID pvReserved);
+    static funk_t funk = (funk_t)IPTR;
+
+    if (funk == (funk_t)IPTR) {
+        funk = (funk_t)LoadDLLProc("OLE32.DLL", "CoInitialize");
+    }
+    if (funk) {
+        return funk(pvReserved);
+    }
+    return E_NOTIMPL;
+}
+
+static void CoUninitializeL(void)
+{
+    typedef void (WINAPI *funk_t)(void);
+    static funk_t funk = (funk_t)IPTR;
+
+    if (funk == (funk_t)IPTR) {
+        funk = (funk_t)LoadDLLProc("OLE32.DLL", "CoUninitialize");
+    }
+    if (funk) {
+        funk();
+    }
+}
+
+static HRESULT CoCreateInstanceL(REFCLSID rclsid, LPUNKNOWN pUnkOuter, DWORD dwClsContext, REFIID riid, LPVOID *ppv)
+{
+    typedef HRESULT (WINAPI *funk_t)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *);
+    static funk_t funk = (funk_t)IPTR;
+
+    if (funk == (funk_t)IPTR) {
+        funk = (funk_t)LoadDLLProc("OLE32.DLL", "CoCreateInstance");
+    }
+    if (funk) {
+        return funk(rclsid, pUnkOuter, dwClsContext, riid, ppv);
+    }
+    return E_NOTIMPL;
+}
+
+/* SHELL32.DLL */
+static void *ILCreateFromPathL(const TCHAR *path)
+{
+    typedef void *(WINAPI *funk_t)(const TCHAR *path);
+    static funk_t funk = (funk_t)IPTR;
+
+    if (funk == (funk_t)IPTR) {
+    #ifdef _UNICODE
+        funk = (funk_t)LoadDLLProc("SHELL32.DLL", "ILCreateFromPathW");
+    #else
+        funk = (funk_t)LoadDLLProc("SHELL32.DLL", "ILCreateFromPathA");
+    #endif
+    }
+    if (funk) {
+        return funk(path);
+    }
+    return NULL;
+}
+
+static void ILFreeL(void *pidl)
+{
+    typedef void (WINAPI *funk_t)(void *pidl);
+    static funk_t funk = (funk_t)IPTR;
+
+    if (funk == (funk_t)IPTR) {
+        funk = (funk_t)LoadDLLProc("SHELL32.DLL", "ILFree");
+    }
+    if (funk) {
+        funk(pidl);
+    }
+}
+
+static HRESULT SHOpenFolderAndSelectItemsL(const void *pidlFolder, UINT cidl, const void *const *apidl, DWORD dwFlags)
+{
+    typedef HRESULT (WINAPI *funk_t)(const void *pidlFolder, UINT cidl, const void *const *apidl, DWORD dwFlags);
+    static funk_t funk = (funk_t)IPTR;
+
+    if (funk == (funk_t)IPTR) {
+        funk = (funk_t)LoadDLLProc("SHELL32.DLL", "SHOpenFolderAndSelectItems");
+    }
+    if (funk) {
+        return funk(pidlFolder, cidl, apidl, dwFlags);
+    }
+    return E_NOTIMPL;
+}
+
+static HINSTANCE ShellExecuteL(HWND hwnd, LPCTSTR lpOperation, LPCTSTR lpFile, LPCTSTR lpParameters, LPCTSTR lpDirectory, INT nShowCmd)
+{
+    typedef HINSTANCE (WINAPI *funk_t)(HWND, LPCTSTR, LPCTSTR, LPCTSTR, LPCTSTR, INT);
+    static funk_t funk = (funk_t)IPTR;
+
+    if (funk == (funk_t)IPTR) {
+    #ifdef _UNICODE
+        funk = (funk_t)LoadDLLProc("SHELL32.DLL", "ShellExecuteW");
+    #else
+        funk = (funk_t)LoadDLLProc("SHELL32.DLL", "ShellExecuteA");
+    #endif
+    }
+    if (funk) {
+        return funk(hwnd, lpOperation, lpFile, lpParameters, lpDirectory, nShowCmd);
+    }
+    return NULL;
+}
+
 /* Open the file manager at the proper folder and select file... */
 static void ShowFileLocationInExplorer(const TCHAR *full_path)
 {
-    TCHAR cmd[MAX_PATH+32];
-    lstrcpy_s(cmd, ARR_SZ(cmd), TEXT("/SELECT, \""));
-    lstrcat_s(cmd, ARR_SZ(cmd), full_path);
-    lstrcat_s(cmd, ARR_SZ(cmd), TEXT("\""));
+    if (CoInitializeL(NULL) >= 0) {
+        void *pidl = ILCreateFromPathL(full_path);
+        HRESULT hr = E_NOTIMPL;
+        if (pidl) {
+            hr = SHOpenFolderAndSelectItemsL(pidl, 0, NULL, 0);
+            ILFreeL(pidl);
+        }
+        CoUninitializeL();
+        if (hr >= 0) {
+            return;
+        }
+    }
 
-    /* TODO: Use a better method... */
-    ShellExecute(NULL, TEXT("open"), TEXT("explorer"), cmd, NULL, SW_SHOWNORMAL);
+    {
+        TCHAR cmd[MAX_PATH+32];
+        lstrcpy_s(cmd, ARR_SZ(cmd), TEXT("/SELECT, \""));
+        lstrcat_s(cmd, ARR_SZ(cmd), full_path);
+        lstrcat_s(cmd, ARR_SZ(cmd), TEXT("\""));
+
+        ShellExecuteL(NULL, TEXT("open"), TEXT("explorer"), cmd, NULL, SW_SHOWNORMAL);
+    }
 }
 
 /* Function to get the best possible small icon associated with a window

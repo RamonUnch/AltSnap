@@ -2619,19 +2619,26 @@ static int ActionKill(HWND hwnd)
     return 1;
 }
 
+static DWORD WINAPI ActionRevealExeThread(LPVOID p)
+{
+    TCHAR exe_path[MAX_PATH];
+    if (GetWindowProgNameFullPath((HWND)p, exe_path, ARR_SZ(exe_path))) {
+        ShowFileLocationInExplorer(exe_path);
+    }
+    return 0;
+}
+
 // Open folder location of a specific exe from the hwnd.
 static void ActionRevealExe(HWND hwnd)
 {
+    if (!hwnd) return;
     if (isClassName(hwnd, TEXT("Ghost"))) {
         hwnd = HungWindowFromGhostWindowL(hwnd);
         if (!hwnd) {
             return;
         }
     }
-    TCHAR exe_path[MAX_PATH];
-    if (GetWindowProgNameFullPath(hwnd, exe_path, ARR_SZ(exe_path))) {
-        ShowFileLocationInExplorer(exe_path);
-    }
+    PostThreadMessage(g_WorkerThreadID, WM_DOWORK, (WPARAM)ActionRevealExeThread, (LPARAM)hwnd);
 }
 
 // Try harder to actually set the window foreground.
@@ -3239,49 +3246,19 @@ static const GUID  my_IID_IAudioEndpointVolume= {0x5CDF2C82,0x841E,0x4546,{0x97,
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
 
-/* OLE32.DLL */
-static HRESULT (WINAPI *myCoInitialize)(LPVOID pvReserved);
-static VOID (WINAPI *myCoUninitialize)( );
-static HRESULT (WINAPI *myCoCreateInstance)(REFCLSID rclsid, LPUNKNOWN pUnkOuter, DWORD dwClsContext, REFIID riid, LPVOID * ppv);
-
-static BOOL LoadOleDll(void)
-{
-
-    HINSTANCE h = LoadLibraryA("OLE32.DLL");
-    if (!h) return FALSE;
-
-    myCoInitialize = (HRESULT (WINAPI *)(LPVOID))GetProcAddress(h, "CoInitialize");
-    myCoUninitialize= (VOID (WINAPI *)( ))GetProcAddress(h, "CoUninitialize");
-    myCoCreateInstance= (HRESULT (WINAPI *)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *))GetProcAddress(h, "CoCreateInstance");
-    if (!myCoCreateInstance || !myCoUninitialize || !myCoInitialize) {
-        FreeLibrary(h);
-        return FALSE;
-    }
-    return TRUE;
-}
-
-static BOOL LoadOLEDLLOnce(void)
-{
-    static char HaveV=-1;
-    if (HaveV == -1) {
-        HaveV = LoadOleDll();
-    }
-    return HaveV;
-}
 // Use IAudioEndpointVolume COM interface to determine current Volume (Vista+)
 static HRESULT GetCurrentVolumeMute(UINT *curentVol, UINT *maxVol, BOOL *muted)
 {
     BYTE osver=LOBYTE(GetVersion());
-    if (osver >= 6 && LoadOLEDLLOnce()) {
+    if (osver >= 6 && CoInitializeL(NULL) >= 0) {
         HRESULT hr;
         IMMDeviceEnumerator *pDevEnum = NULL;
         IMMDevice *pDev = NULL;
         IAudioEndpointVolume *pAudioEndp = NULL;
 
         // Get audio endpoint
-        myCoInitialize(NULL); // Needed for IAudioEndpointVolume
-        hr = myCoCreateInstance(&my_CLSID_MMDeviceEnumerator, NULL, CLSCTX_ALL
-                              , &my_IID_IMMDeviceEnumerator, (void**)&pDevEnum);
+        hr = CoCreateInstanceL(&my_CLSID_MMDeviceEnumerator, NULL, CLSCTX_ALL
+                             , &my_IID_IMMDeviceEnumerator, (void**)&pDevEnum);
         if (hr != S_OK) goto fail;
 
         hr = pDevEnum->lpVtbl->GetDefaultAudioEndpoint(pDevEnum, eRender, eMultimedia, &pDev);
@@ -3300,7 +3277,7 @@ static HRESULT GetCurrentVolumeMute(UINT *curentVol, UINT *maxVol, BOOL *muted)
         LOG("%d==GetVolumeStepInfo() -> %u (0 - %u) Muted=%d ", hr, curentVol, maxVol, muted);
 
         fail:
-        myCoUninitialize();
+        CoUninitializeL();
         return hr;
     }
     return E_NOTIMPL;

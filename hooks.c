@@ -6054,7 +6054,8 @@ LRESULT CALLBACK MenuWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 // We should not refocus windows if those
                 // actions were performed...
                 if (action.ac == AC_LOWER || action.ac == AC_MINIMIZE
-                ||  action.ac == AC_KILL || action.ac == AC_CLOSE)
+                ||  action.ac == AC_KILL || action.ac == AC_CLOSE
+                ||  action.ac == AC_REVEALEXE)
                     fhwndori = NULL;
             }
             // Menu closes now.

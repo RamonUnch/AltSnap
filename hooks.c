@@ -1105,22 +1105,22 @@ void MoveSnap(int *_posx, int *_posy, int wndwidth, int wndheight, UCHAR pth)
                 // The left edge of the dragged window will snap to this window's right edge
                 stuckx = 1;
                 stickx = snapwnd.right;
-                thresholdx = snapwnd.right-posx;
+                thresholdx = abs(snapwnd.right-posx);
             } else if (snapinside_cond && IsEqualT(snapwnd.right, posx+wndwidth, thresholdx) && !(sflag&BD_HIDDEN_R)) {
                 // The right edge of the dragged window will snap to this window's right edge
                 stuckx = 1;
                 stickx = snapwnd.right - wndwidth;
-                thresholdx = snapwnd.right-(posx+wndwidth);
+                thresholdx = abs(snapwnd.right-(posx+wndwidth));
             } else if (snapinside_cond && IsEqualT(snapwnd.left, posx, thresholdx) && !(sflag&BD_HIDDEN_L)) {
                 // The left edge of the dragged window will snap to this window's left edge
                 stuckx = 1;
                 stickx = snapwnd.left;
-                thresholdx = snapwnd.left-posx;
+                thresholdx = abs(snapwnd.left-posx);
             } else if (IsEqualT(snapwnd.left, posx+wndwidth, thresholdx) && !(sflag&BD_HIDDEN_L)) {
                 // The right edge of the dragged window will snap to this window's left edge
                 stuckx = 1;
                 stickx = snapwnd.left - wndwidth;
-                thresholdx = snapwnd.left-(posx+wndwidth);
+                thresholdx = abs(snapwnd.left-(posx+wndwidth));
             }
         }// end if posx snaps
 
@@ -1133,22 +1133,22 @@ void MoveSnap(int *_posx, int *_posy, int wndwidth, int wndheight, UCHAR pth)
                 // The top edge of the dragged window will snap to this window's bottom edge
                 stucky = 1;
                 sticky = snapwnd.bottom;
-                thresholdy = snapwnd.bottom-posy;
+                thresholdy = abs(snapwnd.bottom-posy);
             } else if (snapinside_cond && IsEqualT(snapwnd.bottom, posy+wndheight, thresholdy) && !(sflag&BD_HIDDEN_B)) {
                 // The bottom edge of the dragged window will snap to this window's bottom edge
                 stucky = 1;
                 sticky = snapwnd.bottom - wndheight;
-                thresholdy = snapwnd.bottom-(posy+wndheight);
+                thresholdy = abs(snapwnd.bottom-(posy+wndheight));
             } else if (snapinside_cond && IsEqualT(snapwnd.top, posy, thresholdy) && !(sflag&BD_HIDDEN_T)) {
                 // The top edge of the dragged window will snap to this window's top edge
                 stucky = 1;
                 sticky = snapwnd.top;
-                thresholdy = snapwnd.top-posy;
+                thresholdy = abs(snapwnd.top-posy);
             } else if (IsEqualT(snapwnd.top, posy+wndheight, thresholdy) && !(sflag&BD_HIDDEN_T)) {
                 // The bottom edge of the dragged window will snap to this window's top edge
                 stucky = 1;
                 sticky = snapwnd.top-wndheight;
-                thresholdy = snapwnd.top-(posy+wndheight);
+                thresholdy = abs(snapwnd.top-(posy+wndheight));
             }
         } // end if posy snaps
     } // end for
@@ -1209,25 +1209,25 @@ static void ResizeSnap(int *posx, int *posy, int *wndwidth, int *wndheight, UCHA
                 // The left edge of the dragged window will snap to this window's right edge
                 stuckleft = 1;
                 stickleft = snapwnd.right;
-                thresholdx = snapwnd.right - *posx;
+                thresholdx = abs(snapwnd.right - *posx);
             } else if (snapinside_cond && state.resize.x == RZ_RIGHT
             && IsEqualT(snapwnd.right, *posx+*wndwidth, thresholdx)) {
                 // The right edge of the dragged window will snap to this window's right edge
                 stuckright = 1;
                 stickright = snapwnd.right;
-                thresholdx = snapwnd.right - (*posx + *wndwidth);
+                thresholdx = abs(snapwnd.right - (*posx + *wndwidth));
             } else if (snapinside_cond && state.resize.x == RZ_LEFT
             && IsEqualT(snapwnd.left, *posx, thresholdx)) {
                 // The left edge of the dragged window will snap to this window's left edge
                 stuckleft = 1;
                 stickleft = snapwnd.left;
-                thresholdx = snapwnd.left-*posx;
+                thresholdx = abs(snapwnd.left-*posx);
             } else if (state.resize.x == RZ_RIGHT
             && IsEqualT(snapwnd.left, *posx + *wndwidth, thresholdx)) {
                 // The right edge of the dragged window will snap to this window's left edge
                 stuckright = 1;
                 stickright = snapwnd.left;
-                thresholdx = snapwnd.left - (*posx + *wndwidth);
+                thresholdx = abs(snapwnd.left - (*posx + *wndwidth));
             }
         }
 
@@ -1243,25 +1243,25 @@ static void ResizeSnap(int *posx, int *posy, int *wndwidth, int *wndheight, UCHA
                 // The top edge of the dragged window will snap to this window's bottom edge
                 stucktop = 1;
                 sticktop = snapwnd.bottom;
-                thresholdy = snapwnd.bottom-*posy;
+                thresholdy = abs(snapwnd.bottom-*posy);
             } else if (snapinside_cond && state.resize.y == RZ_BOTTOM
             && IsEqualT(snapwnd.bottom, *posy + *wndheight, thresholdy)) {
                 // The bottom edge of the dragged window will snap to this window's bottom edge
                 stuckbottom = 1;
                 stickbottom = snapwnd.bottom;
-                thresholdy = snapwnd.bottom-(*posy+*wndheight);
+                thresholdy = abs(snapwnd.bottom-(*posy+*wndheight));
             } else if (snapinside_cond && state.resize.y == RZ_TOP
             && IsEqualT(snapwnd.top, *posy, thresholdy)) {
                 // The top edge of the dragged window will snap to this window's top edge
                 stucktop = 1;
                 sticktop = snapwnd.top;
-                thresholdy = snapwnd.top-*posy;
+                thresholdy = abs(snapwnd.top-*posy);
             } else if (state.resize.y == RZ_BOTTOM
             && IsEqualT(snapwnd.top, *posy+*wndheight, thresholdy)) {
                 // The bottom edge of the dragged window will snap to this window's top edge
                 stuckbottom = 1;
                 stickbottom = snapwnd.top;
-                thresholdy = snapwnd.top-(*posy+*wndheight);
+                thresholdy = abs(snapwnd.top-(*posy+*wndheight));
             }
         }
     } // end for

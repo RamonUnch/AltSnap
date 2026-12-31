@@ -6097,18 +6097,18 @@ LRESULT CALLBACK MenuWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         }
         return MeasureMenuItem(hwnd, wParam, lParam, dpi, mfont);
 
-//    case msg == WM_MENUSELECT; {
+//    case WM_MENUSELECT: {
 //        USHORT id = (UINT) LOWORD(wParam); // identifier of the menu item
 //        USHORT fuFlags = (UINT) HIWORD(wParam);
 //        if (fuFlags == 0xFFFF && !lParam) {
 //            ShowTransWin(SW_HIDE);
 //        } else if (fuFlags&MF_HILITE && fuFlags&MF_OWNERDRAW
-//        && 0 < id && id <= numhwnds) {
-//            HWND selhwnd = hwnds[id-1]; // currently selected hwnd.
+//        && 0 < id && id <= hwnds.num) {
+//            HWND selhwnd = hwnds.it[id-1]; // currently selected hwnd.
 //            RECT rc;
 //            GetWindowRectL(selhwnd, &rc);
 //            ShowTransWin(SW_SHOWNA);
-//            MoveTransWin(rc.left, rc.top, rc.right-rc.left, rc.bottom-rc.top);
+//            MoveTransWinRaw(rc.left, rc.top, rc.right-rc.left, rc.bottom-rc.top);
 //        }
 //        } break;
 
@@ -6170,6 +6170,9 @@ LRESULT CALLBACK HooksWinPorc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             // The user Pressed a hotkey.
             size_t action_idx = wParam - 0xC001; // Remove the Offset
             assert(action_idx < ARR_SZ(conf.KBShortcutsList));
+            if (action_idx >= ARR_SZ(conf.KBShortcutsList))
+                return DefWindowProc(hwnd, msg, wParam, lParam);
+
             action = conf.KBShortcutsList[action_idx];
             ptwindow = conf.UsePtWindow;
             LOG("Hotkey Pressed, action = %d", action.ac);
@@ -6185,7 +6188,7 @@ LRESULT CALLBACK HooksWinPorc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             ptwindow = 1;
         }
 
-        if (action.ac > AC_RESIZE) { // Exclude resize action in case...
+        if (AC_RESIZE < action.ac && action.ac < AC_MAXVALUE) { // Exclude resize action in case...
             POINT pt;
             GetMsgPT(&pt);
             static const enum action noinitactions[] = { AC_KILL, AC_PAUSE, AC_RESUME, AC_ASONOFF, AC_NONE };

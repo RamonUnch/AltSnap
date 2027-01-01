@@ -99,43 +99,46 @@
 #define WM_GETZONES       (WM_USER+20)
 
 // List of possible actions
-// ACVALUE(AC_ENUM, IniString, Info)
+// Move/Resize restore are very special
+// By default action will be Synchronous.
+// By default window will be refocused if trigered from Action Menu
+// ACVALUE(AC_ENUM, IniString, Info | [Async(A)] | [no refocus(NF)] )
 #define ACTION_MAP \
-    ACVALUE(AC_NONE=0,       Nothing,     00) \
-    ACVALUE(AC_MOVE,         Move,        MR) \
-    ACVALUE(AC_RESIZE,       Resize,      MR) \
-    ACVALUE(AC_RESTORE,      Restore,     MR) \
-    ACVALUE(AC_MENU,         Menu,        CL) \
-    ACVALUE(AC_MINIMIZE,     Minimize,    MR) \
-    ACVALUE(AC_MAXIMIZE,     Maximize,    MR) \
-    ACVALUE(AC_CENTER,       Center,      MR) \
-    ACVALUE(AC_CENTER2,      Center2,     MR) \
-    ACVALUE(AC_ALWAYSONTOP,  AlwaysOnTop, ZO) \
-    ACVALUE(AC_CLOSE,        Close,       CL) \
-    ACVALUE(AC_LOWER,        Lower,       ZO) \
-    ACVALUE(AC_FOCUS,        Focus,       ZO) \
-    ACVALUE(AC_BORDERLESS,   Borderless,  00) \
-    ACVALUE(AC_KILL,         Kill,        CL) \
-    ACVALUE(AC_PAUSE,        Pause,       CL) \
-    ACVALUE(AC_RESUME,       Resume,      CL) \
-    ACVALUE(AC_REVEALEXE,    RevealExe,   ZO) \
-    ACVALUE(AC_MAXHV,        MaximizeHV,  MR) \
-    ACVALUE(AC_MINALL,       MinAllOther, 00) \
-    ACVALUE(AC_MUTE,         Mute,        00) \
-    ACVALUE(AC_SIDESNAP,     SideSnap,    MR) \
-    ACVALUE(AC_EXTENDSNAP,   ExtendSnap,  MR) \
-    ACVALUE(AC_EXTENDTNEDGE, ExtendTNEdge,MR) \
-    ACVALUE(AC_MOVETNEDGE,   MoveTNEdge,  MV) \
-    ACVALUE(AC_NSTACKED,     NStacked,    ZO) \
-    ACVALUE(AC_NSTACKED2,    NStacked2,   ZO) \
-    ACVALUE(AC_PSTACKED,     PStacked,    ZO) \
-    ACVALUE(AC_PSTACKED2,    PStacked2,   ZO) \
-    ACVALUE(AC_STACKLIST,    StackList,   CL) \
-    ACVALUE(AC_STACKLIST2,   StackList2,  CL) \
-    ACVALUE(AC_ALTTABLIST,   AltTabList,  CL) \
+    ACVALUE(AC_NONE=0,       Nothing,     00      ) \
+    ACVALUE(AC_MOVE,         Move,        MR      ) \
+    ACVALUE(AC_RESIZE,       Resize,      MR      ) \
+    ACVALUE(AC_RESTORE,      Restore,     MR      ) \
+    ACVALUE(AC_MENU,         Menu,        CL      ) \
+    ACVALUE(AC_MINIMIZE,     Minimize,    MR|0|NF ) \
+    ACVALUE(AC_MAXIMIZE,     Maximize,    MR      ) \
+    ACVALUE(AC_CENTER,       Center,      MR      ) \
+    ACVALUE(AC_CENTER2,      Center2,     MR      ) \
+    ACVALUE(AC_ALWAYSONTOP,  AlwaysOnTop, ZO|A    ) \
+    ACVALUE(AC_CLOSE,        Close,       CL|A|NF ) \
+    ACVALUE(AC_LOWER,        Lower,       ZO|A|NF ) \
+    ACVALUE(AC_FOCUS,        Focus,       ZO|A   ) \
+    ACVALUE(AC_BORDERLESS,   Borderless,  00|A   ) \
+    ACVALUE(AC_KILL,         Kill,        CL|A|NF ) \
+    ACVALUE(AC_PAUSE,        Pause,       CL|A   ) \
+    ACVALUE(AC_RESUME,       Resume,      CL|A   ) \
+    ACVALUE(AC_REVEALEXE,    RevealExe,   ZO|A|NF ) \
+    ACVALUE(AC_MAXHV,        MaximizeHV,  MR      ) \
+    ACVALUE(AC_MINALL,       MinAllOther, 00      ) \
+    ACVALUE(AC_MUTE,         Mute,        00      ) \
+    ACVALUE(AC_SIDESNAP,     SideSnap,    MR      ) \
+    ACVALUE(AC_EXTENDSNAP,   ExtendSnap,  MR      ) \
+    ACVALUE(AC_EXTENDTNEDGE, ExtendTNEdge,MR      ) \
+    ACVALUE(AC_MOVETNEDGE,   MoveTNEdge,  MV      ) \
+    ACVALUE(AC_NSTACKED,     NStacked,    ZO|A    ) \
+    ACVALUE(AC_NSTACKED2,    NStacked2,   ZO|A    ) \
+    ACVALUE(AC_PSTACKED,     PStacked,    ZO|A    ) \
+    ACVALUE(AC_PSTACKED2,    PStacked2,   ZO|A    ) \
+    ACVALUE(AC_STACKLIST,    StackList,   CL      ) \
+    ACVALUE(AC_STACKLIST2,   StackList2,  CL      ) \
+    ACVALUE(AC_ALTTABLIST,   AltTabList,  CL      ) \
     ACVALUE(AC_ALTTABFULLLIST, AltTabFullList,  CL) \
-    ACVALUE(AC_ASONOFF,      ASOnOff,     CL) \
-    ACVALUE(AC_MOVEONOFF,    MoveOnOff,   CL) \
+    ACVALUE(AC_ASONOFF,      ASOnOff,     CL      ) \
+    ACVALUE(AC_MOVEONOFF,    MoveOnOff,   CL      ) \
     \
     ACVALUE(AC_MZONE, MZone, MR) \
     ACVALUE(AC_XZONE, XZone, MR) \
@@ -176,10 +179,12 @@ static const action_t k_action_move = { AC_MOVE, 0, 0 };
 
 // List of extra info options
 enum {
-    ACINFO_MOVE   =  1,
-    ACINFO_RESIZE =  2,
-    ACINFO_ZORDER =  4,
-    ACINFO_CLOSE  =  8,
+    ACINFO_MOVE      =  1,
+    ACINFO_RESIZE    =  2,
+    ACINFO_ZORDER    =  4,
+    ACINFO_CLOSE     =  8,
+    ACINFO_ASYNC     = 16,
+    ACINFO_NOREFOCUS = 32
 };
 
 // Helper function to get extra action info
@@ -191,11 +196,14 @@ static xpure UCHAR ActionInfo(action_t action)
         ZO = ACINFO_ZORDER,
         CL = ACINFO_CLOSE,
         MR = ACINFO_MOVE|ACINFO_RESIZE,
+        A  = ACINFO_ASYNC,
+        NF = ACINFO_NOREFOCUS
     };
     #define ACVALUE(a, b, c) (c),
     static const UCHAR action_info[] = { ACTION_MAP };
 
     #undef ACVALUE
+    assert(action.ac < ARR_SZ(action_info))
     return action_info[action.ac];
 }
 

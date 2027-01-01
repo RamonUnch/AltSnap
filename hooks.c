@@ -9,6 +9,7 @@
 #include "hooks.h"
 
 static void SClickActions(HWND hwnd, action_t action);
+static void SClickActionsNow(HWND hwnd, action_t action);
 static void MoveWindowAsync(HWND hwnd, int x, int y, int w, int h);
 static BOOL CALLBACK EnumMonitorsProc(HMONITOR, HDC, LPRECT , LPARAM );
 static LRESULT CALLBACK MenuWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -154,7 +155,7 @@ static struct {
     UCHAR clickbutton;
     UCHAR resizable;
     UCHAR actionbutton; // Button that started the move/resize
-    UCHAR inFinishMovement; // the Finish Movement is still going on.
+    UCHAR inFinishMovement; // the Finish Movement / action is still going on.
     UCHAR inMouseMove;      // MouseMove is still going on.
 
     struct {
@@ -736,6 +737,12 @@ static DWORD WINAPI WorkerThread(LPVOID p)
             state.inMouseMove = 1;
             MouseMoveNow(pt);
             state.inMouseMove = 0;
+        } else if (message == WM_DOACTION) {
+            // hwnd is in wParam and action is in is in lParam.
+            action_t action;
+            UNPACK_ACTION(action, msg.lParam);
+            SClickActionsNow((HWND)msg.wParam, action);
+            state.inFinishMovement = 0;
         }
     }
     return TRUE;
@@ -1383,8 +1390,18 @@ static void MoveWindowAsync(HWND hwnd, int x, int y, int w, int h)
         if (rc.bottom == y + h) resize.y &= ~RZ_BOTTOM;
     }
 
-    // Next item in list
-    winrr_idx = winrr_idx & (ARR_SZ(winrr_buf) - 1);
+//    if (GetCurrentThreadId() == g_WorkerThreadID) {
+//        // Already in worker thread...
+//        struct windowRR winrr = { hwnd, x, y, w, h };
+//        winrr.end = winrr.start = 1;
+//        winrr.resize = resize;
+//        winrr.moveonly = moveonly;
+//        MoveWindowNow(&winrr);
+//        return; // DONE
+//    }
+
+    // Next item in list (from main thread only)
+    winrr_idx = (winrr_idx + 1) & (ARR_SZ(winrr_buf) - 1);
 
     if (!winrr_buf[winrr_idx].hwnd) {
         // The entry is free
@@ -2573,8 +2590,26 @@ static int ActionPause(HWND hwnd, UCHAR pause)
 }
 ///////////////////////////////////////////////////////////////////////////
 // Kill the process from hwnd
-DWORD WINAPI ActionKillThread(LPVOID hwnd)
+static void ActionKill(HWND hwnd)
 {
+    //LOG("hwnd=%lx",(DWORD) hwnd);
+    if (!hwnd) return;
+
+    if (isClassName(hwnd, TEXT("Ghost"))) {
+        HWND tmp = HungWindowFromGhostWindowL(hwnd);
+        if (tmp) {
+            hwnd = tmp;
+        } else {
+            // Unable to get hung window from ghost
+            // Just send the close system command...
+            PostMessage(hwnd, WM_SYSCOMMAND, SC_CLOSE, 0);
+            return;
+        }
+    }
+
+    if(blacklisted(hwnd, &BlkLst.Pause))
+       return;
+
     if (state.shift) {
         // TODO: Aggressive command such as:
         // taskkill.exe /F /FI "status eq NOT RESPONDING" /FI "IMAGENAME ne AltSnap.exe" /FI "IMAGENAME ne dwm.exe"
@@ -2590,42 +2625,7 @@ DWORD WINAPI ActionKillThread(LPVOID hwnd)
             TerminateProcess(proc, 1);
             CloseHandle(proc);
         }
-        return 1;
     }
-    return 0;
-}
-static int ActionKill(HWND hwnd)
-{
-    //LOG("hwnd=%lx",(DWORD) hwnd);
-    if (!hwnd) return 0;
-
-    if (isClassName(hwnd, TEXT("Ghost"))) {
-        HWND tmp = HungWindowFromGhostWindowL(hwnd);
-        if (tmp) {
-            hwnd = tmp;
-        } else {
-            // Unable to get hung window from ghost
-            // Just send the close system command...
-            PostMessage(hwnd, WM_SYSCOMMAND, SC_CLOSE, 0);
-            return 1;
-        }
-    }
-
-    if(blacklisted(hwnd, &BlkLst.Pause))
-       return 0;
-
-    PostThreadMessage(g_WorkerThreadID, WM_DOWORK, (WPARAM)ActionKillThread, (LPARAM)hwnd);
-
-    return 1;
-}
-
-static DWORD WINAPI ActionRevealExeThread(LPVOID p)
-{
-    TCHAR exe_path[MAX_PATH];
-    if (GetWindowProgNameFullPath((HWND)p, exe_path, ARR_SZ(exe_path))) {
-        ShowFileLocationInExplorer(exe_path);
-    }
-    return 0;
 }
 
 // Open folder location of a specific exe from the hwnd.
@@ -2638,7 +2638,11 @@ static void ActionRevealExe(HWND hwnd)
             return;
         }
     }
-    PostThreadMessage(g_WorkerThreadID, WM_DOWORK, (WPARAM)ActionRevealExeThread, (LPARAM)hwnd);
+
+    TCHAR exe_path[MAX_PATH];
+    if (GetWindowProgNameFullPath(hwnd, exe_path, ARR_SZ(exe_path))) {
+        ShowFileLocationInExplorer(exe_path);
+    }
 }
 
 // Try harder to actually set the window foreground.
@@ -4878,6 +4882,16 @@ static HWND FindTiledWindow(HWND hwnd, unsigned char direction)
 // Single click commands
 static void SClickActions(HWND hwnd, action_t action)
 {
+    state.sactiondone = action;
+    if (ActionInfo(action) & ACINFO_ASYNC) {
+        state.inFinishMovement = 1;
+        PostThreadMessage(g_WorkerThreadID, WM_DOACTION, (WPARAM)hwnd, PACK_ACTION(action));
+    } else {
+        SClickActionsNow(hwnd, action);
+    }
+}
+static void SClickActionsNow(HWND hwnd, action_t action)
+{
     static const resizexy_t rxy_map[] = {
         { RZ_LEFT, RZ_YCENTER   },
         { RZ_XCENTER, RZ_TOP    },
@@ -6053,9 +6067,7 @@ LRESULT CALLBACK MenuWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
                 // We should not refocus windows if those
                 // actions were performed...
-                if (action.ac == AC_LOWER || action.ac == AC_MINIMIZE
-                ||  action.ac == AC_KILL || action.ac == AC_CLOSE
-                ||  action.ac == AC_REVEALEXE)
+                if (ActionInfo(action) & ACINFO_NOREFOCUS)
                     fhwndori = NULL;
             }
             // Menu closes now.

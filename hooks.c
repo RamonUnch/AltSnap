@@ -930,7 +930,7 @@ static int ResizeTouchingWindows(LPVOID lwptr)
         } else if (PureBottom(flag)) {
             POINT Min, Max;
             GetMinMaxInfo(hwnd, &Min, &Max);
-            nwnd->top = CLAMP(nwnd->bottom-Max.x, posy + height, nwnd->bottom-Min.x);
+            nwnd->top = CLAMP(nwnd->bottom-Max.y, posy + height, nwnd->bottom-Min.y);
         } else {
             continue;
         }

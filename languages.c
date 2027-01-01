@@ -166,13 +166,14 @@ void ListAllTranslations(void)
     if (hFind != INVALID_HANDLE_VALUE) {
         do {
             lstrcpy_s(end, MAX_PATH, ffd.cFileName); // add filenale at the end of the path
-            lnfo = (struct langinfoitem *)ListAppend( &langinfo, NULL, sizeof(*lnfo) );
-            if (!lnfo) break;
 
             // Preload section start
             TCHAR tsection[512];
             DWORD ret = GetPrivateProfileSection(TEXT("Translation"), tsection, ARR_SZ(tsection), fpath);
-            if(!ret) continue;
+            if(!ret) continue; // Not a translation file (ie: desktop.ini)
+
+            lnfo = (struct langinfoitem *)ListAppend( &langinfo, NULL, sizeof(*lnfo) );
+            if (!lnfo) break;
 
             // Short language code such as en-US, fr-FR, it-IT etc.
             txt = GetSectionOptionCStr(tsection, "Code", TEXT(""));

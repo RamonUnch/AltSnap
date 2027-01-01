@@ -113,9 +113,9 @@
     ACVALUE(AC_MAXIMIZE,     Maximize,    MR      ) \
     ACVALUE(AC_CENTER,       Center,      MR      ) \
     ACVALUE(AC_CENTER2,      Center2,     MR      ) \
-    ACVALUE(AC_ALWAYSONTOP,  AlwaysOnTop, ZO|A    ) \
+    ACVALUE(AC_ALWAYSONTOP,  AlwaysOnTop, ZO      ) \
     ACVALUE(AC_CLOSE,        Close,       CL|A|NF ) \
-    ACVALUE(AC_LOWER,        Lower,       ZO|A|NF ) \
+    ACVALUE(AC_LOWER,        Lower,       ZO|0|NF ) \
     ACVALUE(AC_FOCUS,        Focus,       ZO|A   ) \
     ACVALUE(AC_BORDERLESS,   Borderless,  00|A   ) \
     ACVALUE(AC_KILL,         Kill,        CL|A|NF ) \

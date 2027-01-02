@@ -3577,6 +3577,41 @@ static int IsMXRolled(HWND hwnd, const RECT *rc)
     return (rc->bottom - rc->top) < (mi.rcWork.bottom - mi.rcWork.top) / 4;
 }
 /////////////////////////////////////////////////////////////////////////////
+// Height of a rolled window: enough to show its whole title bar, which can be
+// higher than the system one if the application draws its own.
+static int GetRolledHeight(HWND hwnd, const RECT *rc)
+{
+    int height = GetSystemMetricsForWin(SM_CYMIN, hwnd);
+    // Look up to 3 times lower than the system title bar.
+    const int maxheight = min(3*height, (int)(rc->bottom - rc->top));
+
+    RECT btrc;
+    if (GetCaptionButtonsRect(hwnd, &btrc) && !IsRectEmpty(&btrc)
+    && btrc.bottom - rc->top <= maxheight) {
+        height = max(height, (int)(btrc.bottom - rc->top));
+    }
+
+    // Look for the lowest point that still acts as a title bar.
+    enum { XPROBES = 8 };
+    const int dx = (rc->right - rc->left) / XPROBES;
+    for (int y = maxheight; y > height; y -= 2) {
+        for (int i = 0; i < XPROBES; i++) {
+            DorQWORD area = 0;
+            if (!SendMessageTimeout(hwnd, WM_NCHITTEST, 0
+                    , MAKELPARAM(rc->left + dx/2 + i*dx, rc->top + y - 1)
+                    , SMTO_ABORTIFHUNG, 64, &area)) {
+                return height; // Hung window.
+            }
+            if (area == HTCAPTION) {
+                // If we hit the title at the lowest point then the window
+                // can be dragged from anywhere, and we can not tell.
+                return y == maxheight? height: y;
+            }
+        }
+    }
+    return height;
+}
+/////////////////////////////////////////////////////////////////////////////
 // Roll/Unroll Window. If delta > 0: Roll if < 0: Unroll if == 0: Toggle.
 static void RollWindow(HWND hwnd, int delta)
 {
@@ -3598,7 +3633,7 @@ static void RollWindow(HWND hwnd, int delta)
         } else if(delta >= 0 && !ismxrolled) {
             // Roll maximized window
             SetWindowPos(hwnd, NULL, 0, 0, rc.right - rc.left
-                  , GetSystemMetrics(SM_CYMIN)
+                  , GetRolledHeight(hwnd, &rc)
                   , SWP_NOMOVE|SWP_NOZORDER|SWP_NOSENDCHANGING|SWP_ASYNCWINDOWPOS);
 
         }
@@ -3624,7 +3659,7 @@ static void RollWindow(HWND hwnd, int delta)
             SetRestoreFlag(hwnd, ROLLED|IsWindowSnapped(hwnd)<<10);
         }
         SetWindowPos(hwnd, NULL, 0, 0, rc.right - rc.left
-              , GetSystemMetrics(SM_CYMIN)
+              , GetRolledHeight(hwnd, &rc)
               , SWP_NOMOVE|SWP_NOZORDER|SWP_NOSENDCHANGING|SWP_ASYNCWINDOWPOS);
     }
 }
